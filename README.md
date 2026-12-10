@@ -22,26 +22,19 @@ O problema central abordado é:
 
 O pipeline responde a essa questão em múltiplas camadas:
 
-```text
-Dados de Comportamento
-        ↓
-Feature Engineering
-        ↓
-Churn Prediction
-        ↓
-Segmentação
-        ↓
-Decision Layer
-        ↓
-Agentes Cognitivos
-        ↓
-RAG + Explicabilidade
-        ↓
-API / Streaming
-        ↓
-Dashboard + Observabilidade
-        ↓
-Governança / Fairness
+```mermaid
+flowchart TB
+    subgraph ml["Modelagem"]
+        d["Dados de comportamento"] --> fe["Feature Engineering"] --> cp["Churn Prediction"] --> sg["Segmentação"]
+    end
+    subgraph dec["Decisão"]
+        dl["Decision Layer"] --> ag["Agentes cognitivos"] --> rag["RAG + Explicabilidade"]
+    end
+    subgraph ent["Entrega"]
+        api["API / Streaming"] --> db["Dashboard + Observabilidade"] --> gov["Governança / Fairness"]
+    end
+    sg --> dl
+    rag --> api
 ```
 
 ---
@@ -69,45 +62,20 @@ Construir uma arquitetura capaz de:
 
 ## 🏗️ Arquitetura
 
-```text
-Evento do Usuário
-        │
-        ▼
-Feature Engineering
-        │
-        ▼
-Churn Model
-        │
-        ▼
-churn_score [0..1]
-        │
-        ├───────────────┐
-        │               │
-        ▼               ▼
-   Score Extremo    Score 0.4-0.7
-        │               │
-        │               ▼
-        │        AnalystAgent
-        │               │
-        │               ▼
-        │        StrategyAgent
-        │               │
-        │               ▼
-        │           ChurnRAG
-        │               │
-        │               ▼
-        │          AuditorAgent
-        │               │
-        └───────┬───────┘
-                ▼
-          Final Decision
-                │
-       ┌────────┼─────────┐
-       ▼        ▼         ▼
-    MLflow   FastAPI   Streamlit
-       │
-       ▼
-   Langfuse
+```mermaid
+flowchart TB
+    ev["Evento do usuário"] --> fe["Feature Engineering"] --> cm["Churn Model"]
+    cm --> sc["churn_score [0..1]"]
+    sc -->|"score extremo"| fd["Final Decision"]
+    sc -->|"score 0.4-0.7"| an
+    subgraph cog["Pipeline cognitivo"]
+        an["AnalystAgent"] --> st["StrategyAgent"] --> rag["ChurnRAG"] --> au["AuditorAgent"]
+    end
+    au --> fd
+    fd --> mlf["MLflow"]
+    fd --> api["FastAPI"]
+    fd --> stl["Streamlit"]
+    mlf --> lf["Langfuse"]
 ```
 
 ---
@@ -155,34 +123,21 @@ Churned
 
 ## ⚙️ Funcionamento — Pipeline Principal
 
-```text
-1. Dados Brutos
-        ↓
-2. Feature Engineering
-        ↓
-3. Modelos de Churn
-        ↓
-4. churn_score [0..1]
-        ↓
-5. Segmentação KMeans
-        ↓
-6. Política de Decisão
-        ↓
-7. Filtro Cognitivo
-        ↓
-8. AnalystAgent
-        ↓
-9. StrategyAgent
-        ↓
-10. ChurnRAG
-        ↓
-11. AuditorAgent
-        ↓
-12. API / Streaming
-        ↓
-13. MLflow / Langfuse
-        ↓
-14. Dashboard
+```mermaid
+flowchart TB
+    subgraph mod["Modelagem"]
+        s1["1. Dados brutos"] --> s2["2. Feature Engineering"] --> s3["3. Modelos de churn"]
+        s3 --> s4["4. churn_score [0..1]"] --> s5["5. Segmentação KMeans"]
+    end
+    subgraph cog["Decisão cognitiva"]
+        s6["6. Política de decisão"] --> s7["7. Filtro cognitivo"] --> s8["8. AnalystAgent"]
+        s8 --> s9["9. StrategyAgent"] --> s10["10. ChurnRAG"] --> s11["11. AuditorAgent"]
+    end
+    subgraph obs["Entrega e observabilidade"]
+        s12["12. API / Streaming"] --> s13["13. MLflow / Langfuse"] --> s14["14. Dashboard"]
+    end
+    s5 --> s6
+    s11 --> s12
 ```
 
 ---
@@ -259,18 +214,11 @@ O `RetentionAgent` aplica o modelo de churn aos usuários e associa uma ação d
 
 A política utiliza faixas de score:
 
-```text
-score < 0.3
-    ↓
-recommendation
-
-0.3 ≤ score ≤ 0.7
-    ↓
-sem ação direta
-
-score > 0.7
-    ↓
-offer_discount
+```mermaid
+flowchart LR
+    sc["churn_score"] -->|"abaixo de 0.3"| r["recommendation"]
+    sc -->|"de 0.3 a 0.7"| n["sem ação direta"]
+    sc -->|"acima de 0.7"| o["offer_discount"]
 ```
 
 Essa camada separa a **predição** da **decisão**, permitindo evoluir a política independentemente do modelo.
@@ -281,18 +229,11 @@ Essa camada separa a **predição** da **decisão**, permitindo evoluir a polít
 
 Os usuários que entram na **zona de incerteza** passam por uma camada adicional de análise.
 
-```text
-score < 0.4
-    ↓
-Decisão direta
-
-0.4 ≤ score ≤ 0.7
-    ↓
-Pipeline Cognitivo
-
-score > 0.7
-    ↓
-Decisão direta
+```mermaid
+flowchart LR
+    sc["churn_score"] -->|"abaixo de 0.4"| d1["Decisão direta"]
+    sc -->|"de 0.4 a 0.7"| pc["Pipeline cognitivo"]
+    sc -->|"acima de 0.7"| d2["Decisão direta"]
 ```
 
 A lógica evita utilizar agentes e RAG em situações onde a decisão já é considerada clara pelo score.
@@ -331,18 +272,11 @@ Responsável por:
 
 Exemplo:
 
-```text
-Alto risco
-    ↓
-offer_discount
-
-Risco médio
-    ↓
-engagement_campaign
-
-Baixo risco
-    ↓
-mantém ação base
+```mermaid
+flowchart LR
+    r["Nível de risco"] -->|"alto"| a["offer_discount"]
+    r -->|"médio"| m["engagement_campaign"]
+    r -->|"baixo"| b["mantém ação base"]
 ```
 
 ---
@@ -361,14 +295,10 @@ Quando `OPENAI_API_KEY` está configurada, o sistema pode utilizar **GPT-4o-mini
 
 Exemplo conceitual:
 
-```text
-Usuário apresenta queda de frequência
-        ↓
-RAG recupera playbook relevante
-        ↓
-LLM interpreta o contexto
-        ↓
-Explicação narrativa
+```mermaid
+flowchart LR
+    q["Usuário apresenta<br/>queda de frequência"] --> rag["RAG recupera<br/>playbook relevante"]
+    rag --> llm["LLM interpreta<br/>o contexto"] --> ex["Explicação narrativa"]
 ```
 
 ---
@@ -525,20 +455,10 @@ src/streaming/event_processor.py
 
 O fluxo utiliza arquitetura produtor/consumidor:
 
-```text
-Producer
-   ↓
-queue.Queue
-   ↓
-Consumer
-   ↓
-Feature Building
-   ↓
-Prediction
-   ↓
-Segmentation
-   ↓
-Metrics
+```mermaid
+flowchart LR
+    p["Producer"] --> q["queue.Queue"] --> c["Consumer"] --> fb["Feature Building"]
+    fb --> pr["Prediction"] --> sg["Segmentation"] --> m["Metrics"]
 ```
 
 O componente simula a chegada de eventos em tempo quase real e calcula:
@@ -711,18 +631,9 @@ Pull Request
 
 Etapas principais:
 
-```text
-GitHub Actions
-      ↓
-Flake8
-      ↓
-Pytest
-      ↓
-Coverage
-      ↓
-Codecov
-      ↓
-Docker Build
+```mermaid
+flowchart LR
+    gha["GitHub Actions"] --> f8["Flake8"] --> pt["Pytest"] --> cv["Coverage"] --> cc["Codecov"] --> dk["Docker Build"]
 ```
 
 ---
@@ -810,8 +721,8 @@ Dependências: [`requirements.txt`](requirements.txt) e [`requirements_v2.txt`](
 
 ## 🖼️ Evidências
 
-<p align="center"><a href="Captura%20de%20tela%202026-01-27%20165235.jpg"><img src="Captura%20de%20tela%202026-01-27%20165235.jpg" width="640" alt="Captura de tela do projeto (27/01/2026)"></a><br><sub>Captura de tela do projeto (27/01/2026)</sub></p>
-<p align="center"><a href="Captura%20de%20tela%202026-01-27%20165307.jpg"><img src="Captura%20de%20tela%202026-01-27%20165307.jpg" width="640" alt="Captura de tela do projeto (27/01/2026)"></a><br><sub>Captura de tela do projeto (27/01/2026)</sub></p>
+<p align="center"><a href="Captura%20de%20tela%202026-01-27%20165235.jpg"><img src="Captura%20de%20tela%202026-01-27%20165235.jpg" width="100%" alt="Captura de tela do projeto (27/01/2026)"></a><br><sub>Captura de tela do projeto (27/01/2026)</sub></p>
+<p align="center"><a href="Captura%20de%20tela%202026-01-27%20165307.jpg"><img src="Captura%20de%20tela%202026-01-27%20165307.jpg" width="100%" alt="Captura de tela do projeto (27/01/2026)"></a><br><sub>Captura de tela do projeto (27/01/2026)</sub></p>
 
 ---
 
