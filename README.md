@@ -876,15 +876,10 @@ docker/docker-compose.yml
 
 O Compose executa:
 
-```text
-churn-api
-    ↓
-FastAPI :8000
-
-mlflow
-    ↓
-MLflow UI :5000
-```
+| Serviço | Endereço |
+|---|---|
+| `churn-api` | FastAPI em `:8000` |
+| `mlflow` | MLflow UI em `:5000` |
 
 ---
 
