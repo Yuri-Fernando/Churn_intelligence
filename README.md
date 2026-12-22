@@ -25,16 +25,19 @@ O pipeline responde a essa questão em múltiplas camadas:
 ```mermaid
 flowchart TB
     subgraph ml["Modelagem"]
+        direction LR
         d["Dados de comportamento"] --> fe["Feature Engineering"] --> cp["Churn Prediction"] --> sg["Segmentação"]
     end
     subgraph dec["Decisão"]
+        direction LR
         dl["Decision Layer"] --> ag["Agentes cognitivos"] --> rag["RAG + Explicabilidade"]
     end
     subgraph ent["Entrega"]
+        direction LR
         api["API / Streaming"] --> db["Dashboard + Observabilidade"] --> gov["Governança / Fairness"]
     end
-    sg --> dl
-    rag --> api
+    ml --> dec
+    dec --> ent
 ```
 
 ---
@@ -67,11 +70,12 @@ flowchart TB
     ev["Evento do usuário"] --> fe["Feature Engineering"] --> cm["Churn Model"]
     cm --> sc["churn_score [0..1]"]
     sc -->|"score extremo"| fd["Final Decision"]
-    sc -->|"score 0.4-0.7"| an
+    sc -->|"score 0.4-0.7"| cog
     subgraph cog["Pipeline cognitivo"]
+        direction LR
         an["AnalystAgent"] --> st["StrategyAgent"] --> rag["ChurnRAG"] --> au["AuditorAgent"]
     end
-    au --> fd
+    cog --> fd
     fd --> mlf["MLflow"]
     fd --> api["FastAPI"]
     fd --> stl["Streamlit"]
@@ -126,18 +130,21 @@ Churned
 ```mermaid
 flowchart TB
     subgraph mod["Modelagem"]
+        direction LR
         s1["1. Dados brutos"] --> s2["2. Feature Engineering"] --> s3["3. Modelos de churn"]
         s3 --> s4["4. churn_score [0..1]"] --> s5["5. Segmentação KMeans"]
     end
     subgraph cog["Decisão cognitiva"]
+        direction LR
         s6["6. Política de decisão"] --> s7["7. Filtro cognitivo"] --> s8["8. AnalystAgent"]
         s8 --> s9["9. StrategyAgent"] --> s10["10. ChurnRAG"] --> s11["11. AuditorAgent"]
     end
     subgraph obs["Entrega e observabilidade"]
+        direction LR
         s12["12. API / Streaming"] --> s13["13. MLflow / Langfuse"] --> s14["14. Dashboard"]
     end
-    s5 --> s6
-    s11 --> s12
+    mod --> cog
+    cog --> obs
 ```
 
 ---
@@ -901,81 +908,33 @@ A camada Kubernetes é mantida como **referência de infraestrutura**, não como
 ## 📁 Estrutura do repositório
 
 ```text
-.
-├── data/
-│   ├── raw/
-│   └── processed/
-│
-├── models/
-│   └── rf_model.pkl
-│
-├── notebooks/
-│   ├── main.ipynb
-│   ├── experiments.ipynb
-│   ├── benchmarks.ipynb
-│   └── mlflow.db
-│
+Churn_intelligence/
 ├── src/
-│   ├── features/
-│   │   └── build_features.py
-│   │
-│   ├── models/
-│   │   ├── churn_model.py
-│   │   └── clustering_model.py
-│   │
-│   ├── agents/
-│   │   ├── retention/
-│   │   ├── analyst/
-│   │   ├── strategy/
-│   │   └── auditor/
-│   │
-│   ├── llm/
-│   │   ├── rag.py
-│   │   ├── retriever.py
-│   │   └── generator.py
-│   │
-│   ├── segmentation/
-│   │   └── user_segmentation.py
-│   │
-│   ├── personalization/
-│   │   └── actions.py
-│   │
-│   ├── privacy/
-│   │   ├── anonymization.py
-│   │   └── bias_check.py
-│   │
-│   ├── api/
-│   │   ├── app.py
-│   │   └── schemas.py
-│   │
-│   ├── online_prediction/
-│   │   ├── model_server.py
-│   │   └── feature_builder.py
-│   │
-│   ├── streaming/
-│   │   └── event_processor.py
-│   │
-│   └── dashboard/
-│       └── app.py
-│
-├── tests/
-│   ├── test_features.py
-│   ├── test_models.py
-│   ├── test_agents.py
-│   └── test_api.py
-│
-├── .github/
-│   └── workflows/
-│       └── ci.yml
-│
-├── docker/
-│   ├── Dockerfile
-│   └── docker-compose.yml
-│
-├── k8s/
-├── scripts/
-└── requirements.txt
+│   ├── features/           # build_features.py
+│   ├── models/             # churn (Random Forest) e clustering
+│   ├── segmentation/       # segmentação de usuários
+│   ├── agents/             # retenção, analista, estratégia, auditor, personalização, AutoGen
+│   ├── llm/                # RAG: retriever, generator, prompts/
+│   ├── personalization/    # ações recomendadas
+│   ├── privacy/            # anonimização e checagem de viés
+│   ├── robustness/         # shift de distribuição, dados faltantes, OOD, perturbação
+│   ├── evaluation/         # métricas, SHAP, observabilidade de LLM (Langfuse)
+│   ├── api/                # FastAPI + schemas
+│   ├── online_prediction/  # servidor de modelo e features online
+│   ├── streaming/          # processamento de eventos
+│   └── dashboard/          # app de visualização
+├── data/                   # raw/ (dataset de e-commerce) · processed/ (features.csv)
+├── models/                 # rf_model.pkl
+├── notebooks/              # main, experimentos, benchmarks, robustez v3, Spark v2
+├── tests/                  # features, modelos, agentes e API
+├── scripts/                # ingestão de dados e geração de notebooks
+├── docker/                 # Dockerfile · docker-compose.yml
+├── k8s/                    # deployment, service, pipeline Kubeflow
+├── .github/workflows/      # ci.yml
+└── requirements.txt · requirements_v2.txt · teste.ipynb · LICENSE · README.md
 ```
+
+Não versionado (ver [`.gitignore`](.gitignore)): rastreamento do MLflow (`mlruns/`, `mlflow.db`), `.env`, ambientes virtuais, caches Python e checkpoints de notebook.
 
 ---
 
