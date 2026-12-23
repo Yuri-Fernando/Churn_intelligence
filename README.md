@@ -463,9 +463,18 @@ src/streaming/event_processor.py
 O fluxo utiliza arquitetura produtor/consumidor:
 
 ```mermaid
-flowchart LR
-    p["Producer"] --> q["queue.Queue"] --> c["Consumer"] --> fb["Feature Building"]
-    fb --> pr["Prediction"] --> sg["Segmentation"] --> m["Metrics"]
+flowchart TB
+    subgraph R1[" "]
+        direction LR
+        p["Producer"] --> q["queue.Queue"] --> c["Consumer"] --> fb["Feature Building"]
+    end
+    subgraph R2[" "]
+        direction LR
+        pr["Prediction"] --> sg["Segmentation"] --> m["Metrics"]
+    end
+    R1 --> R2
+    style R1 fill:none,stroke:none
+    style R2 fill:none,stroke:none
 ```
 
 O componente simula a chegada de eventos em tempo quase real e calcula:
